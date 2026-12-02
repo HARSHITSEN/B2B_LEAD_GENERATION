@@ -131,6 +131,7 @@ export const leadListInclude = {
       city: true,
       state: true,
       phone: true,
+      normalizedPhone: true,
       email: true,
       websiteUrl: true,
       websiteStatus: true,
@@ -162,7 +163,11 @@ export type LeadListRow = Awaited<ReturnType<typeof listLeads>>["rows"][number];
 
 // ─────────────────────────────── Create / update ───────────────────────────────
 
-export async function createLead(raw: LeadCreateInput, userId: string, opts: { allowDuplicate?: boolean } = {}) {
+export async function createLead(
+  raw: LeadCreateInput,
+  userId: string,
+  opts: { allowDuplicate?: boolean; activity?: { type: "LEAD_CREATED" | "IMPORTED"; title: string } } = {},
+) {
   const input = leadCreateSchema.parse(raw);
   const phone = normalizePhone(input.phone);
   if (!opts.allowDuplicate) {
@@ -239,7 +244,7 @@ export async function createLead(raw: LeadCreateInput, userId: string, opts: { a
         sourceUrl: input.sourceUrl,
       },
     });
-    await logActivity(tx, { leadId: lead.id, type: "LEAD_CREATED", title: "Lead created manually", userId });
+    await logActivity(tx, { leadId: lead.id, type: opts.activity?.type ?? "LEAD_CREATED", title: opts.activity?.title ?? "Lead created manually", userId });
     if (input.notes) await tx.note.create({ data: { leadId: lead.id, content: input.notes, userId } });
     return lead;
   });

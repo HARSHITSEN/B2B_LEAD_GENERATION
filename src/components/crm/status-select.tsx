@@ -8,6 +8,7 @@ import { StatusBadge } from "./badges";
 import { LEAD_STATUSES, LEAD_STATUS_META, type LeadStatusKey } from "@/lib/constants";
 import { api } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmDialog } from "./dialogs";
 
 /** Inline status changer used in tables and the lead header. */
 export function StatusSelect({ leadId, status, disabled }: { leadId: string; status: LeadStatusKey; disabled?: boolean }) {
@@ -15,12 +16,10 @@ export function StatusSelect({ leadId, status, disabled }: { leadId: string; sta
   const [current, setCurrent] = useState(status);
   const [busy, setBusy] = useState(false);
 
-  const change = async (next: LeadStatusKey) => {
+  const [pending, setPending] = useState<LeadStatusKey | null>(null);
+
+  const change = async (next: LeadStatusKey, reason: string | null = null) => {
     if (next === current) return;
-    let reason: string | null = null;
-    if (next === "LOST" || next === "DO_NOT_CONTACT") {
-      reason = window.prompt(next === "LOST" ? "Reason the deal was lost (optional)" : "Opt-out reason (optional)") ?? null;
-    }
     const prev = current;
     setCurrent(next);
     setBusy(true);
@@ -38,6 +37,23 @@ export function StatusSelect({ leadId, status, disabled }: { leadId: string; sta
 
   if (disabled) return <StatusBadge status={current} />;
   return (
+    <>
+    <ConfirmDialog
+      open={!!pending}
+      onOpenChange={(o) => !o && setPending(null)}
+      title={pending === "LOST" ? "Mark lead as lost?" : "Mark as Do Not Contact?"}
+      description={
+        pending === "DO_NOT_CONTACT"
+          ? "The business has opted out. Pending follow-ups will be cancelled and outreach actions blocked until the opt-out is removed."
+          : "The lead moves out of the active pipeline. You can reopen it later."
+      }
+      reasonLabel={pending === "LOST" ? "Reason lost" : "Opt-out reason"}
+      confirmLabel={pending === "LOST" ? "Mark lost" : "Mark Do Not Contact"}
+      destructive
+      onConfirm={async (reason) => {
+        if (pending) await change(pending, reason || null);
+      }}
+    />
     <Dropdown>
       <DropdownTrigger asChild>
         <button className="group inline-flex items-center gap-0.5 rounded-md disabled:opacity-60" disabled={busy} aria-label={`Change status (currently ${LEAD_STATUS_META[current].label})`}>
@@ -47,7 +63,7 @@ export function StatusSelect({ leadId, status, disabled }: { leadId: string; sta
       </DropdownTrigger>
       <DropdownContent align="start" className="max-h-96 overflow-y-auto">
         {LEAD_STATUSES.map((s) => (
-          <DropdownItem key={s} onSelect={() => change(s)} className={s === current ? "bg-surface-hover" : undefined}>
+          <DropdownItem key={s} onSelect={() => (s === "LOST" || s === "DO_NOT_CONTACT" ? setPending(s) : change(s))} className={s === current ? "bg-surface-hover" : undefined}>
             <Badge tone={LEAD_STATUS_META[s].tone} dot>
               {LEAD_STATUS_META[s].label}
             </Badge>
@@ -55,5 +71,6 @@ export function StatusSelect({ leadId, status, disabled }: { leadId: string; sta
         ))}
       </DropdownContent>
     </Dropdown>
+    </>
   );
 }

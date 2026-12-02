@@ -77,7 +77,6 @@ export const discoverySchema = z.object({
   minReviews: z.number().int().min(0).optional().nullable(),
   websiteFilter: z.enum(["any", "no_website", "has_website"]).default("any"),
   phoneRequired: z.boolean().default(false),
-  emailRequired: z.boolean().default(false),
   businessSize: z.enum(["any", ...BUSINESS_SIZES.filter((s) => s !== "UNKNOWN")]).default("any"),
   minPriority: z.enum(["any", "MEDIUM", "HIGH"]).default("any"),
   maxLeads: z.number().int().min(1).max(2000).default(100),
