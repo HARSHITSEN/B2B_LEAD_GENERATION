@@ -1,0 +1,743 @@
+// Trivora Technologies — B2B Lead Generation & CRM
+// PostgreSQL schema (Prisma 7). Table names are snake_case via @@map.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────────────────────
+
+enum RoleName {
+  SUPER_ADMIN
+  ADMIN
+  SALES_MANAGER
+  SALES_EXECUTIVE
+}
+
+enum Industry {
+  HOSPITAL
+  HOTEL
+  SCHOOL
+  GYM
+  DIAGNOSTIC_LAB
+  INVENTORY
+  EVENT_PLANNER
+}
+
+enum WebsiteStatus {
+  NO_WEBSITE
+  WEBSITE_UNAVAILABLE
+  NEEDS_IMPROVEMENT
+  GOOD_WEBSITE
+  UNKNOWN
+}
+
+enum TriState {
+  YES
+  NO
+  UNKNOWN
+}
+
+enum LeadStatus {
+  NEW_LEAD
+  VERIFIED
+  NOT_CONTACTED
+  CONTACTED
+  INTERESTED
+  MEETING_SCHEDULED
+  PROPOSAL_SENT
+  NEGOTIATION
+  CONVERTED
+  NOT_INTERESTED
+  FOLLOW_UP_REQUIRED
+  LOST
+  DO_NOT_CONTACT
+}
+
+enum LeadPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum BusinessSize {
+  SMALL
+  MEDIUM
+  LARGE
+  ENTERPRISE
+  UNKNOWN
+}
+
+enum ContactRole {
+  BUSINESS_RECEPTION
+  DECISION_MAKER
+  GENERAL
+}
+
+enum VerificationStatus {
+  VERIFIED
+  UNVERIFIED
+  UNAVAILABLE
+}
+
+enum WebsiteVerification {
+  CANDIDATE
+  VERIFIED
+  REJECTED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum JobResultStatus {
+  CREATED
+  UPDATED
+  DUPLICATE
+  FILTERED
+  FAILED
+}
+
+enum QueueJobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+enum FollowUpChannel {
+  PHONE_CALL
+  WHATSAPP
+  EMAIL
+  LINKEDIN
+  IN_PERSON
+}
+
+enum FollowUpStatus {
+  PENDING
+  COMPLETED
+  RESCHEDULED
+  CANCELLED
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ServiceType {
+  WEBSITE_DEVELOPMENT
+  WEBSITE_REDESIGN
+  MOBILE_APPLICATION
+  HOSPITAL_MANAGEMENT
+  HOTEL_MANAGEMENT
+  SCHOOL_MANAGEMENT
+  GYM_MANAGEMENT
+  LABORATORY_MANAGEMENT
+  INVENTORY_MANAGEMENT
+  EVENT_MANAGEMENT
+  CUSTOM_SOFTWARE
+}
+
+enum OpportunityStatus {
+  IDENTIFIED
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+  ON_HOLD
+}
+
+enum ProposalStatus {
+  DRAFT
+  SENT
+  REVISED
+  ACCEPTED
+  REJECTED
+}
+
+enum ActivityType {
+  LEAD_DISCOVERED
+  LEAD_CREATED
+  LEAD_UPDATED
+  LEAD_VERIFIED
+  STATUS_CHANGED
+  FIRST_CONTACT
+  CONTACTED
+  INTERESTED
+  MEETING_SCHEDULED
+  MEETING_UPDATED
+  PROPOSAL_SENT
+  PROPOSAL_UPDATED
+  FOLLOW_UP_SCHEDULED
+  FOLLOW_UP_COMPLETED
+  NOTE_ADDED
+  ASSIGNED
+  WEBSITE_ANALYZED
+  CONTACT_ADDED
+  OPPORTUNITY_UPDATED
+  CONVERTED
+  LOST
+  DO_NOT_CONTACT
+  IMPORTED
+  AI_GENERATED
+}
+
+// ─────────────────────────────────────────────────────────────
+// Users, roles, employees
+// ─────────────────────────────────────────────────────────────
+
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  label       String
+  description String?
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  roleId       String
+  role         Role      @relation(fields: [roleId], references: [id])
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  employee       Employee?
+  auditLogs      AuditLog[]
+  activities     Activity[]
+  notes          Note[]
+  discoveryJobs  DiscoveryJob[]
+  savedFilters   SavedFilter[]
+  notifications  Notification[]
+  followUpsMade  FollowUp[]     @relation("FollowUpCreatedBy")
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Employee {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  phone       String?
+  designation String?
+  isActive    Boolean  @default(true)
+  userId      String?  @unique
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leads     Lead[]
+  followUps FollowUp[]
+  meetings  Meeting[]
+
+  @@map("employees")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Businesses (facts about the entity) and their attributes
+// ─────────────────────────────────────────────────────────────
+
+model Business {
+  id             String        @id @default(cuid())
+  name           String
+  normalizedName String
+  /// Stable identity used for duplicate detection: normalized name + city.
+  identityKey    String
+  industry       Industry
+  category       String?
+  address        String?
+  area           String?
+  city           String?
+  state          String?
+  country        String?       @default("India")
+  pincode        String?
+  latitude       Float?
+  longitude      Float?
+  googlePlaceId  String?       @unique
+  googleMapsUrl  String?
+  rating         Float?
+  reviewCount    Int?
+  openingStatus  String?
+  businessSize   BusinessSize  @default(UNKNOWN)
+  phone          String?
+  /// E.164-ish digits-only form of `phone`, used for duplicate detection.
+  normalizedPhone String?
+  email          String?
+  websiteUrl     String?
+  websiteStatus  WebsiteStatus @default(UNKNOWN)
+  hasOnlineBooking TriState    @default(UNKNOWN)
+  hasMobileApp   TriState      @default(UNKNOWN)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  lead     Lead?
+  contacts BusinessContact[]
+  sources  BusinessSource[]
+  websites BusinessWebsite[]
+  analyses WebsiteAnalysis[]
+  jobResults DiscoveryJobResult[]
+
+  @@index([identityKey])
+  @@index([industry])
+  @@index([city])
+  @@index([normalizedPhone])
+  @@index([websiteStatus])
+  @@index([deletedAt])
+  @@map("businesses")
+}
+
+/// Where a business record came from. A business can have many sources.
+model BusinessSource {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  provider     String
+  externalId   String?
+  sourceUrl    String
+  discoveredAt DateTime @default(now())
+  jobId        String?
+  rawData      Json?
+
+  @@unique([provider, externalId])
+  @@index([businessId])
+  @@map("lead_sources")
+}
+
+model BusinessContact {
+  id                 String             @id @default(cuid())
+  businessId         String
+  business           Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  role               ContactRole        @default(GENERAL)
+  name               String?
+  designation        String?
+  phone              String?
+  normalizedPhone    String?
+  /// true = official business line (reception); false = publicly listed direct professional number.
+  isBusinessLine     Boolean            @default(true)
+  phoneVerification  VerificationStatus @default(UNVERIFIED)
+  email              String?
+  emailVerification  VerificationStatus @default(UNVERIFIED)
+  linkedinUrl        String?
+  profileUrl         String?
+  source             String
+  sourceUrl          String?
+  /// 0–100 confidence that the contact details are correct and belong to this business.
+  confidence         Int                @default(50)
+  isPrimary          Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([businessId])
+  @@index([normalizedPhone])
+  @@index([email])
+  @@map("business_contacts")
+}
+
+model BusinessWebsite {
+  id           String              @id @default(cuid())
+  businessId   String
+  business     Business            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  url          String
+  domain       String
+  verification WebsiteVerification @default(CANDIDATE)
+  source       String
+  sourceUrl    String?
+  createdAt    DateTime            @default(now())
+  analyses     WebsiteAnalysis[]
+
+  @@unique([businessId, domain])
+  @@map("business_websites")
+}
+
+model WebsiteAnalysis {
+  id               String           @id @default(cuid())
+  businessId       String
+  business         Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  websiteId        String?
+  website          BusinessWebsite? @relation(fields: [websiteId], references: [id], onDelete: SetNull)
+  url              String?
+  status           WebsiteStatus
+  exists           TriState
+  httpStatus       Int?
+  loadTimeMs       Int?
+  ssl              TriState         @default(UNKNOWN)
+  mobileResponsive TriState         @default(UNKNOWN)
+  hasOnlineBooking TriState         @default(UNKNOWN)
+  hasMobileApp     TriState         @default(UNKNOWN)
+  qualityScore     Int?
+  /// Human-readable issues found, e.g. ["No viewport meta tag"].
+  issues           Json             @default("[]")
+  /// Raw signals (title, copyright year, generator, page size…)
+  signals          Json             @default("{}")
+  isManual         Boolean          @default(false)
+  notes            String?
+  checkedAt        DateTime         @default(now())
+
+  @@index([businessId, checkedAt])
+  @@map("website_analyses")
+}
+
+// ─────────────────────────────────────────────────────────────
+// CRM
+// ─────────────────────────────────────────────────────────────
+
+model Lead {
+  id                 String        @id @default(cuid())
+  /// Human-friendly sequential number shown as TRV-000123.
+  number             Int           @unique @default(autoincrement())
+  businessId         String        @unique
+  business           Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  status             LeadStatus    @default(NEW_LEAD)
+  priority           LeadPriority  @default(MEDIUM)
+  score              Int           @default(0)
+  scoreBreakdown     Json          @default("[]")
+  estimatedBudget    Int?
+  interestedServices ServiceType[]
+  leadSource         String?
+  sourceUrl          String?
+  assignedEmployeeId String?
+  assignedEmployee   Employee?     @relation(fields: [assignedEmployeeId], references: [id], onDelete: SetNull)
+  verifiedAt         DateTime?
+  firstContactedAt   DateTime?
+  lastContactedAt    DateTime?
+  nextFollowUpAt     DateTime?
+  convertedAt        DateTime?
+  lostAt             DateTime?
+  lostReason         String?
+  doNotContact       Boolean       @default(false)
+  doNotContactReason String?
+  aiSummary          Json?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  deletedAt          DateTime?
+
+  followUps     FollowUp[]
+  activities    Activity[]
+  notes         Note[]
+  meetings      Meeting[]
+  opportunities ProjectOpportunity[]
+  proposals     Proposal[]
+
+  @@index([status])
+  @@index([score])
+  @@index([assignedEmployeeId])
+  @@index([nextFollowUpAt])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("leads")
+}
+
+model FollowUp {
+  id                 String          @id @default(cuid())
+  leadId             String
+  lead               Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  scheduledAt        DateTime
+  contactPerson      String?
+  channel            FollowUpChannel
+  summary            String?
+  clientResponse     String?
+  nextFollowUpAt     DateTime?
+  status             FollowUpStatus  @default(PENDING)
+  assignedEmployeeId String?
+  assignedEmployee   Employee?       @relation(fields: [assignedEmployeeId], references: [id], onDelete: SetNull)
+  /// The follow-up this one was scheduled from (history chain; never overwritten).
+  previousId         String?         @unique
+  previous           FollowUp?       @relation("FollowUpChain", fields: [previousId], references: [id], onDelete: SetNull)
+  next               FollowUp?       @relation("FollowUpChain")
+  completedAt        DateTime?
+  createdById        String?
+  createdBy          User?           @relation("FollowUpCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([leadId])
+  @@index([status, scheduledAt])
+  @@index([assignedEmployeeId])
+  @@map("follow_ups")
+}
+
+model Activity {
+  id          String       @id @default(cuid())
+  leadId      String?
+  lead        Lead?        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type        ActivityType
+  title       String
+  description String?
+  metadata    Json?
+  userId      String?
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([createdAt])
+  @@index([type])
+  @@map("activities")
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  content   String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([leadId])
+  @@map("notes")
+}
+
+model Meeting {
+  id                 String        @id @default(cuid())
+  leadId             String
+  lead               Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  title              String
+  scheduledAt        DateTime
+  durationMinutes    Int           @default(30)
+  location           String?
+  attendees          String?
+  agenda             String?
+  outcome            String?
+  status             MeetingStatus @default(SCHEDULED)
+  assignedEmployeeId String?
+  assignedEmployee   Employee?     @relation(fields: [assignedEmployeeId], references: [id], onDelete: SetNull)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([leadId])
+  @@index([scheduledAt])
+  @@map("meetings")
+}
+
+model ProjectOpportunity {
+  id                String            @id @default(cuid())
+  leadId            String
+  lead              Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  projectName       String
+  serviceType       ServiceType
+  estimatedBudget   Int?
+  quotedAmount      Int?
+  finalDealAmount   Int?
+  status            OpportunityStatus @default(IDENTIFIED)
+  proposalDate      DateTime?
+  expectedCloseDate DateTime?
+  notes             String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  proposals         Proposal[]
+
+  @@index([leadId])
+  @@index([status])
+  @@map("project_opportunities")
+}
+
+model Proposal {
+  id            String              @id @default(cuid())
+  leadId        String
+  lead          Lead                @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  opportunityId String?
+  opportunity   ProjectOpportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  title         String
+  amount        Int?
+  status        ProposalStatus      @default(DRAFT)
+  sentAt        DateTime?
+  validUntil    DateTime?
+  documentUrl   String?
+  notes         String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([leadId])
+  @@index([status])
+  @@map("proposals")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Discovery jobs & background queue
+// ─────────────────────────────────────────────────────────────
+
+model DiscoveryJob {
+  id            String    @id @default(cuid())
+  name          String
+  status        JobStatus @default(QUEUED)
+  /// Validated search parameters (industries, cities, filters, keywords, maxLeads…)
+  params        Json
+  /// Execution plan: list of query units with their own cursor/state, so a job can pause & resume.
+  plan          Json      @default("[]")
+  providers     String[]
+  maxLeads      Int       @default(100)
+  totalUnits    Int       @default(0)
+  doneUnits     Int       @default(0)
+  foundCount    Int       @default(0)
+  createdCount  Int       @default(0)
+  updatedCount  Int       @default(0)
+  duplicateCount Int      @default(0)
+  filteredCount Int       @default(0)
+  failedCount   Int       @default(0)
+  lastError     String?
+  createdById   String?
+  createdBy     User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  results DiscoveryJobResult[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("discovery_jobs")
+}
+
+model DiscoveryJobResult {
+  id         String          @id @default(cuid())
+  jobId      String
+  job        DiscoveryJob    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  businessId String?
+  business   Business?       @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  status     JobResultStatus
+  name       String?
+  provider   String
+  query      String?
+  sourceUrl  String?
+  reason     String?
+  rawData    Json?
+  retried    Boolean         @default(false)
+  createdAt  DateTime        @default(now())
+
+  @@index([jobId, status])
+  @@map("discovery_job_results")
+}
+
+/// Generic Postgres-backed queue used when REDIS_URL is not configured.
+model QueueJob {
+  id          String         @id @default(cuid())
+  type        String
+  payload     Json
+  status      QueueJobStatus @default(PENDING)
+  attempts    Int            @default(0)
+  maxAttempts Int            @default(3)
+  runAt       DateTime       @default(now())
+  lockedAt    DateTime?
+  lastError   String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, runAt])
+  @@map("queue_jobs")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Configuration, auditing, misc
+// ─────────────────────────────────────────────────────────────
+
+model DataProvider {
+  id            String    @id @default(cuid())
+  key           String    @unique
+  name          String
+  enabled       Boolean   @default(true)
+  /// Non-secret configuration only (rate limits, region…). Secrets live in environment variables.
+  config        Json      @default("{}")
+  lastSuccessAt DateTime?
+  lastErrorAt   DateTime?
+  lastError     String?
+  requestCount  Int       @default(0)
+  errorCount    Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  logs          ProviderLog[]
+
+  @@map("data_providers")
+}
+
+model ProviderLog {
+  id         String       @id @default(cuid())
+  providerId String
+  provider   DataProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  level      String
+  message    String
+  context    Json?
+  createdAt  DateTime     @default(now())
+
+  @@index([providerId, createdAt])
+  @@map("provider_logs")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  changes    Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+model SavedFilter {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  scope     String   @default("leads")
+  query     String
+  createdAt DateTime @default(now())
+
+  @@index([userId, scope])
+  @@map("saved_filters")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String?
+  link      String?
+  /// Idempotency key so scheduled reminders are not duplicated.
+  dedupeKey String?   @unique
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
