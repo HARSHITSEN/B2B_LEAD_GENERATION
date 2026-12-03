@@ -56,12 +56,15 @@ function TokenInput({ values, onChange, placeholder, max }: { values: string[]; 
 
 export function DiscoverForm({
   disabled,
+  hasRatings,
   defaults,
   presetIndustry,
   disabledTypes,
   enrichment,
 }: {
   disabled: boolean;
+  /** False for sources without ratings/reviews (OpenStreetMap): those filters are disabled. */
+  hasRatings: boolean;
   defaults: { country: string; maxLeads: number };
   presetIndustry?: IndustryKey;
   disabledTypes: Partial<Record<IndustryKey, string[]>>;
@@ -111,8 +114,9 @@ export function DiscoverForm({
         body: {
           ...f,
           name: f.name.trim() || undefined,
-          minRating: f.minRating ? Number(f.minRating) : null,
-          minReviews: f.minReviews ? Number(f.minReviews) : null,
+          minRating: hasRatings && f.minRating ? Number(f.minRating) : null,
+          minReviews: hasRatings && f.minReviews ? Number(f.minReviews) : null,
+          businessSize: hasRatings ? f.businessSize : "any",
           businessTypes: f.businessTypes.filter((t) => availableTypes.includes(t)),
         },
       });
@@ -196,7 +200,7 @@ export function DiscoverForm({
               <Field label="Area / locality" hint="Optional, narrows every search">
                 <Input value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder="e.g. Koramangala" />
               </Field>
-              <Field label="Keywords" hint="Added to each search">
+              <Field label="Keywords" hint={hasRatings ? "Added to each search" : "Not used by OpenStreetMap (it searches by category)"}>
                 <TokenInput values={f.keywords} onChange={(keywords) => setF({ ...f, keywords })} placeholder="e.g. multispeciality" max={10} />
               </Field>
               <Field label="Custom searches" hint="Free-text queries run in every city" className="sm:col-span-2">
@@ -205,8 +209,8 @@ export function DiscoverForm({
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Minimum rating">
-                <Select value={f.minRating} onChange={(e) => setF({ ...f, minRating: e.target.value })}>
+              <Field label="Minimum rating" hint={hasRatings ? undefined : "Not available on OpenStreetMap"}>
+                <Select disabled={!hasRatings} value={f.minRating} onChange={(e) => setF({ ...f, minRating: e.target.value })}>
                   <option value="">Any</option>
                   {["3.0", "3.5", "4.0", "4.5"].map((r) => (
                     <option key={r} value={r}>
@@ -215,8 +219,8 @@ export function DiscoverForm({
                   ))}
                 </Select>
               </Field>
-              <Field label="Minimum reviews">
-                <Input type="number" min={0} value={f.minReviews} onChange={(e) => setF({ ...f, minReviews: e.target.value })} placeholder="Any" />
+              <Field label="Minimum reviews" hint={hasRatings ? undefined : "Not available on OpenStreetMap"}>
+                <Input disabled={!hasRatings} type="number" min={0} value={f.minReviews} onChange={(e) => setF({ ...f, minReviews: e.target.value })} placeholder="Any" />
               </Field>
               <Field label="Website">
                 <Select value={f.websiteFilter} onChange={(e) => setF({ ...f, websiteFilter: e.target.value })}>
@@ -225,8 +229,8 @@ export function DiscoverForm({
                   <option value="has_website">Has a website</option>
                 </Select>
               </Field>
-              <Field label="Business size" hint="Estimated from review volume">
-                <Select value={f.businessSize} onChange={(e) => setF({ ...f, businessSize: e.target.value })}>
+              <Field label="Business size" hint={hasRatings ? "Estimated from review volume" : "Not available on OpenStreetMap"}>
+                <Select disabled={!hasRatings} value={f.businessSize} onChange={(e) => setF({ ...f, businessSize: e.target.value })}>
                   <option value="any">Any</option>
                   <option value="SMALL">Small</option>
                   <option value="MEDIUM">Medium</option>
@@ -268,7 +272,7 @@ export function DiscoverForm({
               <p>
                 {f.industries.length && f.cities.length ? (
                   <>
-                    About <span className="font-medium text-fg">{estimatedQueries}</span> searches (up to 3 result pages each).
+                    About <span className="font-medium text-fg">{estimatedQueries}</span> searches{hasRatings ? " (up to 3 result pages each)" : " (up to 100 results each)"}.
                   </>
                 ) : (
                   "Select industries and cities to start."

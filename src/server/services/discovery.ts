@@ -5,14 +5,16 @@ import { discoverySchema, type DiscoveryParams } from "@/lib/validators";
 import { INDUSTRY_CONFIG, type IndustryKey } from "@/lib/constants";
 import { computeScore } from "@/lib/scoring";
 import { normalizePhone } from "@/lib/normalize";
-import { googlePlacesInfo, searchPlaces } from "../providers/google-places";
+import { googlePlacesInfo } from "../providers/google-places";
+import { activeDiscoverySource, DISCOVERY_SOURCES } from "../providers/discovery-source";
 import { isProviderEnabled, ProviderError } from "../providers/base";
 import type { DiscoveredBusiness } from "../providers/types";
 import { ingestDiscovered } from "./business";
 import { settings } from "./settings";
 import { enqueue } from "../jobs/queue";
+import { HttpError } from "../errors";
 
-const MAX_PAGES_PER_UNIT = 3; // Places Text Search returns at most 60 results (3 × 20) per query
+const MAX_PAGES_PER_UNIT = 3; // Places Text Search returns at most 60 results (3 × 20) per query; OSM returns one page
 
 export interface PlanUnit {
   id: number;
@@ -46,6 +48,8 @@ export function buildPlan(params: DiscoveryParams, disabledTypes: Partial<Record
 
 export async function createDiscoveryJob(raw: unknown, userId: string) {
   const params = discoverySchema.parse(raw);
+  const source = await activeDiscoverySource();
+  if (!source) throw new HttpError(409, "No discovery source is available. Enable OpenStreetMap or add a Google Places API key in Settings → Data Sources.");
   const searchCfg = await settings.search();
   const plan = buildPlan(params, searchCfg.disabledBusinessTypes);
   const name =
@@ -56,7 +60,7 @@ export async function createDiscoveryJob(raw: unknown, userId: string) {
       name,
       params: params as unknown as Prisma.InputJsonValue,
       plan: plan as unknown as Prisma.InputJsonValue,
-      providers: [googlePlacesInfo.key],
+      providers: [source.info.key],
       maxLeads: params.maxLeads,
       totalUnits: plan.length,
       createdById: userId,
@@ -67,14 +71,21 @@ export async function createDiscoveryJob(raw: unknown, userId: string) {
 }
 
 /** Decide whether a listing passes the job's filters. Returns a reason string when filtered out. */
-function filterReason(d: DiscoveredBusiness, p: DiscoveryParams, industry: IndustryKey, weights: Awaited<ReturnType<typeof settings.scoring>>): string | null {
+function filterReason(
+  d: DiscoveredBusiness,
+  p: DiscoveryParams,
+  industry: IndustryKey,
+  weights: Awaited<ReturnType<typeof settings.scoring>>,
+  hasRatings: boolean,
+): string | null {
   if (p.operationalOnly && d.openingStatus && d.openingStatus !== "Operational") return `Business is ${d.openingStatus.toLowerCase()}`;
-  if (p.minRating != null && (d.rating ?? 0) < p.minRating) return `Rating ${d.rating ?? "n/a"} below ${p.minRating}`;
-  if (p.minReviews != null && (d.reviewCount ?? 0) < p.minReviews) return `${d.reviewCount ?? 0} reviews, below ${p.minReviews}`;
+  // Rating, review and size filters need review data; sources without it (OpenStreetMap) skip them.
+  if (hasRatings && p.minRating != null && (d.rating ?? 0) < p.minRating) return `Rating ${d.rating ?? "n/a"} below ${p.minRating}`;
+  if (hasRatings && p.minReviews != null && (d.reviewCount ?? 0) < p.minReviews) return `${d.reviewCount ?? 0} reviews, below ${p.minReviews}`;
   if (p.websiteFilter === "no_website" && d.website) return "Has a website on its listing";
   if (p.websiteFilter === "has_website" && !d.website) return "No website on its listing";
   if (p.phoneRequired && !normalizePhone(d.phone)) return "No phone number listed";
-  if (p.businessSize !== "any" && estimateSize(d.reviewCount) !== p.businessSize) return `Estimated size is ${estimateSize(d.reviewCount).toLowerCase()}`;
+  if (hasRatings && p.businessSize !== "any" && estimateSize(d.reviewCount) !== p.businessSize) return `Estimated size is ${estimateSize(d.reviewCount).toLowerCase()}`;
   if (p.minPriority !== "any") {
     // Preliminary score from listing data only (website analysis happens later).
     const prelim = computeScore(
@@ -116,15 +127,16 @@ export async function runDiscoveryJob(jobId: string) {
   const job = await prisma.discoveryJob.findUnique({ where: { id: jobId } });
   if (!job || (job.status !== "QUEUED" && job.status !== "RUNNING")) return;
 
-  if (!googlePlacesInfo.isConfigured() || !(await isProviderEnabled(googlePlacesInfo.key))) {
+  const source = DISCOVERY_SOURCES[job.providers[0] ?? googlePlacesInfo.key] ?? DISCOVERY_SOURCES[googlePlacesInfo.key];
+  if (!source.info.isConfigured() || !(await isProviderEnabled(source.info.key))) {
     await prisma.discoveryJob.update({
       where: { id: jobId },
       data: {
         status: "FAILED",
         finishedAt: new Date(),
-        lastError: googlePlacesInfo.isConfigured()
-          ? "Google Places provider is disabled in Settings → Data Sources."
-          : "Google Places API is not configured. Add GOOGLE_PLACES_API_KEY to the server environment and retry.",
+        lastError: !source.info.isConfigured()
+          ? `${source.info.name} is not configured. Add ${source.info.envVars.join(", ")} to the server environment and retry.`
+          : `${source.info.name} is disabled in Settings → Data Sources.`,
       },
     });
     return;
@@ -159,7 +171,7 @@ export async function runDiscoveryJob(jobId: string) {
 
       let page;
       try {
-        page = await searchPlaces(
+        page = await source.search(
           {
             industry: unit.industry,
             businessType: unit.businessType,
@@ -191,7 +203,7 @@ export async function runDiscoveryJob(jobId: string) {
 
       for (const d of page.results) {
         if (created >= job.maxLeads) break;
-        const reason = filterReason(d, params, unit.industry, weights);
+        const reason = filterReason(d, params, unit.industry, weights, source.hasRatings);
         if (reason) {
           counters.filtered++;
           await prisma.discoveryJobResult.create({

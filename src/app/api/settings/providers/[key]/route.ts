@@ -4,6 +4,7 @@ import { prisma } from "@/server/db";
 import { PROVIDERS } from "@/server/providers/registry";
 import { audit } from "@/server/audit";
 import { searchPlaces } from "@/server/providers/google-places";
+import { searchOpenStreetMap } from "@/server/providers/openstreetmap";
 import { webSearch } from "@/server/providers/web-search";
 import { hunterDomainSearch } from "@/server/providers/contacts";
 import { testAiConnection } from "@/server/ai/claude";
@@ -28,6 +29,10 @@ export const POST = route<{ key: string }>({ permission: "settings.write", limit
       case "google_places": {
         const r = await searchPlaces({ industry: "HOTEL", businessType: "Hotel", keywords: [], country: "India", city: "Mumbai" });
         return json({ ok: true, message: `Connected — sample query returned ${r.results.length} places.` });
+      }
+      case "openstreetmap": {
+        const r = await searchOpenStreetMap({ industry: "HOTEL", businessType: "Luxury hotel", keywords: [], country: "India", city: "Mumbai" });
+        return json({ ok: true, message: `Connected — sample query returned ${r.results.length} hotels in Mumbai.` });
       }
       case "google_cse":
       case "brave_search": {

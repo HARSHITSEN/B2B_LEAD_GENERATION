@@ -51,7 +51,7 @@ It covers seven industries: Hospitals, Hotels, Schools, Gyms, Diagnostic Labs, I
 - **Next.js 16** (App Router, React 19, TypeScript, Tailwind CSS v4). Server components render pages, and REST route handlers under `src/app/api` serve the client.
 - **PostgreSQL** via **Prisma 7** with the `pg` driver adapter. The schema is normalized: businesses, sources, contacts, websites, analyses, leads, follow-ups, meetings, opportunities, proposals, jobs, audit logs and so on. Migrations are in `prisma/migrations`.
 - **Background jobs** run on **BullMQ / Redis** when `REDIS_URL` is set. Otherwise they use a PostgreSQL-backed queue (`FOR UPDATE SKIP LOCKED`, retries with backoff, stale-lock recovery). The worker runs either inside the web process (`RUN_WORKER_IN_PROCESS=true`) or as its own process (`npm run worker`).
-- **Provider layer** (`src/server/providers`): discovery (Google Places), web search (Google Programmable Search or Brave), website analysis (built in, plus PageSpeed), contacts (built in, plus Hunter) and AI (Claude). Each provider declares its env vars, reports its status and logs requests and errors. Adding a source means adding one module and registering it.
+- **Provider layer** (`src/server/providers`): discovery (Google Places, or free OpenStreetMap when no Google key is set), web search (Google Programmable Search or Brave), website analysis (built in, plus PageSpeed), contacts (built in, plus Hunter) and AI (Claude). Each provider declares its env vars, reports its status and logs requests and errors. Adding a source means adding one module and registering it.
 - **Auth**: email + password (bcrypt). The session is a signed JWT in an httpOnly cookie, and the user and role are re-read from the database on every request. Permissions are checked in every route handler and page.
 
 ```
@@ -95,7 +95,7 @@ All secrets live in **server environment variables** (`.env` locally, or your ho
 
 | Variable | Needed for | How to get it |
 | --- | --- | --- |
-| `GOOGLE_PLACES_API_KEY` | Lead discovery (required for discovery jobs) | Google Cloud Console → enable **Places API (New)** → create an API key → restrict it to that API. Billing must be enabled; the Text Search field mask used here is the Pro SKU. |
+| `GOOGLE_PLACES_API_KEY` | Lead discovery with ratings and reviews (optional — without it, discovery uses free OpenStreetMap data) | Google Cloud Console → enable **Places API (New)** → create an API key → restrict it to that API. Billing must be enabled; the Text Search field mask used here is the Pro SKU. |
 | `GOOGLE_CSE_API_KEY` + `GOOGLE_CSE_ID` | Looking up a missing official website | Enable **Custom Search JSON API** and create a Programmable Search Engine that searches the entire web. |
 | `BRAVE_SEARCH_API_KEY` | Alternative to Google CSE | api-dashboard.search.brave.com |
 | `PAGESPEED_API_KEY` | Mobile performance score in website analysis | Google Cloud Console → enable **PageSpeed Insights API**. |
@@ -174,7 +174,7 @@ tests/                  automated tests
 
 ## Known limitations
 
-- **Discovery needs a Google Places API key.** Without it, discovery jobs cannot start; manual entry and import still work.
+- **Without a Google Places API key, discovery uses OpenStreetMap** (free, no key). OSM has no ratings or reviews, so those filters are off, and phone numbers and websites appear only where mappers added them. The public Overpass server is slow (often 30–60 s per search) and is meant for fair use; data © OpenStreetMap contributors (ODbL).
 - **Business size** is estimated from review volume and labelled as an estimate.
 - **Google Places does not return emails**, so emails come only from confirmed official websites or Hunter.io.
 - Website quality grading is heuristic: it flags concrete, listed issues but is not a substitute for a human review. Manual verification overrides it and is never overwritten by background checks.

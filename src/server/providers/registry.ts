@@ -3,6 +3,7 @@ import { env } from "../env";
 import { prisma } from "../db";
 import type { ProviderInfo } from "./base";
 import { googlePlacesInfo } from "./google-places";
+import { openStreetMapInfo } from "./openstreetmap";
 import { braveSearchInfo, googleCseInfo } from "./web-search";
 import { websiteDiscoveryInfo } from "./website-discovery";
 import { pageSpeedInfo, websiteAnalyzerInfo } from "./website-analysis";
@@ -42,6 +43,7 @@ export const anthropicInfo: ProviderInfo = {
 
 export const PROVIDERS: ProviderInfo[] = [
   googlePlacesInfo,
+  openStreetMapInfo,
   googleCseInfo,
   braveSearchInfo,
   websiteDiscoveryInfo,
