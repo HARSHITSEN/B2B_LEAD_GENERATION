@@ -75,6 +75,8 @@ export const discoverySchema = z.object({
   customQueries: z.array(z.string().trim().min(2).max(120)).max(10).default([]),
   minRating: z.number().min(0).max(5).optional().nullable(),
   minReviews: z.number().int().min(0).optional().nullable(),
+  /** Hotels only: minimum official star class (1–5), as recorded by the source. */
+  minHotelStars: z.number().int().min(1).max(5).optional().nullable(),
   websiteFilter: z.enum(["any", "no_website", "has_website"]).default("any"),
   phoneRequired: z.boolean().default(false),
   businessSize: z.enum(["any", ...BUSINESS_SIZES.filter((s) => s !== "UNKNOWN")]).default("any"),

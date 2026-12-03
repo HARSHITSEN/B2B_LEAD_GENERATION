@@ -63,6 +63,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
         <DiscoverForm
           disabled={!source}
           hasRatings={source?.hasRatings ?? true}
+          hasHotelStars={source?.hasHotelStars ?? false}
           defaults={{ country: search.defaultCountry, maxLeads: search.defaultMaxLeads }}
           presetIndustry={presetIndustry}
           disabledTypes={search.disabledBusinessTypes}

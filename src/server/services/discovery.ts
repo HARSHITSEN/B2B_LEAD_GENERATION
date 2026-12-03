@@ -77,11 +77,16 @@ function filterReason(
   industry: IndustryKey,
   weights: Awaited<ReturnType<typeof settings.scoring>>,
   hasRatings: boolean,
+  hasHotelStars: boolean,
 ): string | null {
   if (p.operationalOnly && d.openingStatus && d.openingStatus !== "Operational") return `Business is ${d.openingStatus.toLowerCase()}`;
   // Rating, review and size filters need review data; sources without it (OpenStreetMap) skip them.
   if (hasRatings && p.minRating != null && (d.rating ?? 0) < p.minRating) return `Rating ${d.rating ?? "n/a"} below ${p.minRating}`;
   if (hasRatings && p.minReviews != null && (d.reviewCount ?? 0) < p.minReviews) return `${d.reviewCount ?? 0} reviews, below ${p.minReviews}`;
+  if (hasHotelStars && industry === "HOTEL" && p.minHotelStars) {
+    if (d.hotelStars == null) return "Star class not recorded on the source";
+    if (d.hotelStars < p.minHotelStars) return `${d.hotelStars}-star, below ${p.minHotelStars}-star`;
+  }
   if (p.websiteFilter === "no_website" && d.website) return "Has a website on its listing";
   if (p.websiteFilter === "has_website" && !d.website) return "No website on its listing";
   if (p.phoneRequired && !normalizePhone(d.phone)) return "No phone number listed";
@@ -181,6 +186,7 @@ export async function runDiscoveryJob(jobId: string) {
             city: unit.city,
             area: params.area || undefined,
             minRating: params.minRating ?? undefined,
+            minHotelStars: params.minHotelStars ?? undefined,
           },
           unit.nextPageToken ?? undefined,
         );
@@ -203,7 +209,7 @@ export async function runDiscoveryJob(jobId: string) {
 
       for (const d of page.results) {
         if (created >= job.maxLeads) break;
-        const reason = filterReason(d, params, unit.industry, weights, source.hasRatings);
+        const reason = filterReason(d, params, unit.industry, weights, source.hasRatings, source.hasHotelStars);
         if (reason) {
           counters.filtered++;
           await prisma.discoveryJobResult.create({

@@ -33,6 +33,13 @@ import { NotesTab } from "./notes-tab";
 import { OpportunitiesTab } from "./opportunities-tab";
 import { AiPanel } from "./ai-panel";
 
+
+/** Google Maps URLs (official, no key): opens a Maps search for this business so a person can check its listing. */
+function mapsSearchUrl(b: { name: string; area?: string | null; city?: string | null }) {
+  const q = [b.name, b.area, b.city].filter(Boolean).join(", ");
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
+
 export type LeadData = Serialized<LeadDetail>;
 export interface DetailPermissions {
   write: boolean;
@@ -216,7 +223,26 @@ export function LeadDetailView({ lead, employees, aiConfigured, permissions }: {
                 <Card>
                   <CardHeader title="Key details" />
                   <CardBody className="space-y-2.5 text-[13px]">
-                    <KV icon={Phone} label="Business phone" value={b.normalizedPhone ? <a href={`tel:+${b.normalizedPhone}`} className="hover:text-accent">{formatPhone(b.normalizedPhone)}</a> : "Not available"} />
+                    <KV
+                      icon={Phone}
+                      label="Business phone"
+                      value={
+                        <span className="flex flex-wrap items-center gap-x-2">
+                          {b.normalizedPhone ? (
+                            <a href={`tel:+${b.normalizedPhone}`} className="hover:text-accent">
+                              {formatPhone(b.normalizedPhone)}
+                            </a>
+                          ) : (
+                            "Not available"
+                          )}
+                          {!b.googleMapsUrl && (
+                            <a href={mapsSearchUrl(b)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-xs text-accent hover:underline" title="Open Google Maps to check the current number, then use Edit to correct it">
+                              Check on Google Maps <ExternalLink className="size-3" />
+                            </a>
+                          )}
+                        </span>
+                      }
+                    />
                     <KV icon={Mail} label="Business email" value={b.email ? <a href={`mailto:${b.email}`} className="hover:text-accent">{b.email}</a> : "Not available"} />
                     <KV
                       icon={Globe}
@@ -405,13 +431,9 @@ function BusinessInfo({ lead }: { lead: LeadData }) {
     ["Coordinates", b.latitude != null ? `${b.latitude.toFixed(5)}, ${b.longitude?.toFixed(5)}` : "—"],
     [
       "Google Maps",
-      b.googleMapsUrl ? (
-        <a key="gm" href={b.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
-          Open in Maps <ExternalLink className="size-3" />
-        </a>
-      ) : (
-        "—"
-      ),
+      <a key="gm" href={b.googleMapsUrl ?? mapsSearchUrl(b)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
+        {b.googleMapsUrl ? "Open in Maps" : "Search on Google Maps"} <ExternalLink className="size-3" />
+      </a>,
     ],
     ["Google rating", b.rating != null ? `${b.rating.toFixed(1)} / 5` : "—"],
     ["Total reviews", b.reviewCount != null ? formatNumber(b.reviewCount) : "—"],

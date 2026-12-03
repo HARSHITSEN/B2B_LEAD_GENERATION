@@ -57,6 +57,7 @@ function TokenInput({ values, onChange, placeholder, max }: { values: string[]; 
 export function DiscoverForm({
   disabled,
   hasRatings,
+  hasHotelStars,
   defaults,
   presetIndustry,
   disabledTypes,
@@ -65,6 +66,8 @@ export function DiscoverForm({
   disabled: boolean;
   /** False for sources without ratings/reviews (OpenStreetMap): those filters are disabled. */
   hasRatings: boolean;
+  /** Whether the source records official hotel star class (OpenStreetMap does; Google Places does not). */
+  hasHotelStars: boolean;
   defaults: { country: string; maxLeads: number };
   presetIndustry?: IndustryKey;
   disabledTypes: Partial<Record<IndustryKey, string[]>>;
@@ -85,6 +88,7 @@ export function DiscoverForm({
     customQueries: [] as string[],
     minRating: "",
     minReviews: "",
+    minHotelStars: "",
     websiteFilter: "any",
     phoneRequired: false,
     businessSize: "any",
@@ -117,6 +121,7 @@ export function DiscoverForm({
           minRating: hasRatings && f.minRating ? Number(f.minRating) : null,
           minReviews: hasRatings && f.minReviews ? Number(f.minReviews) : null,
           businessSize: hasRatings ? f.businessSize : "any",
+          minHotelStars: hasHotelStars && f.industries.includes("HOTEL") && f.minHotelStars ? Number(f.minHotelStars) : null,
           businessTypes: f.businessTypes.filter((t) => availableTypes.includes(t)),
         },
       });
@@ -222,6 +227,21 @@ export function DiscoverForm({
               <Field label="Minimum reviews" hint={hasRatings ? undefined : "Not available on OpenStreetMap"}>
                 <Input disabled={!hasRatings} type="number" min={0} value={f.minReviews} onChange={(e) => setF({ ...f, minReviews: e.target.value })} placeholder="Any" />
               </Field>
+              {f.industries.includes("HOTEL") && (
+                <Field
+                  label="Hotel class"
+                  hint={hasHotelStars ? "Official star class, where recorded. Hotels without one are skipped." : "Google Places doesn't provide star class"}
+                >
+                  <Select disabled={!hasHotelStars} value={f.minHotelStars} onChange={(e) => setF({ ...f, minHotelStars: e.target.value })}>
+                    <option value="">Any</option>
+                    <option value="1">1 star and above</option>
+                    <option value="2">2 star and above</option>
+                    <option value="3">3 star and above</option>
+                    <option value="4">4 star and above</option>
+                    <option value="5">5 star only</option>
+                  </Select>
+                </Field>
+              )}
               <Field label="Website">
                 <Select value={f.websiteFilter} onChange={(e) => setF({ ...f, websiteFilter: e.target.value })}>
                   <option value="any">Any</option>

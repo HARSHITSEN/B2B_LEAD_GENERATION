@@ -21,6 +21,8 @@ export interface DiscoveredBusiness {
   rating?: number;
   reviewCount?: number;
   openingStatus?: string;
+  /** Official hotel star class (1–5) when the source records it. */
+  hotelStars?: number;
   phone?: string;
   website?: string;
   raw?: unknown;
@@ -35,6 +37,8 @@ export interface DiscoveryQuery {
   city: string;
   area?: string;
   minRating?: number;
+  /** Hotels only: minimum star class, applied in the query when the source supports it. */
+  minHotelStars?: number;
 }
 
 export interface DiscoveryPage {

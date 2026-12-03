@@ -101,11 +101,20 @@ function escapeRegex(s: string) {
 }
 
 /** Free-text searches (custom queries, unmapped types) match the name on any business-like POI. */
-function selectorsFor(businessType: string): Selector[] {
-  const mapped = TYPE_SELECTORS[businessType];
-  if (mapped) return mapped;
-  const name = escapeRegex(businessType.trim());
-  return POI_KEYS.map((k) => ({ tags: [`"${k}"`], name }));
+function selectorsFor(q: DiscoveryQuery): Selector[] {
+  const mapped = TYPE_SELECTORS[q.businessType];
+  const name = escapeRegex(q.businessType.trim());
+  const base = mapped ?? POI_KEYS.map((k) => ({ tags: [`"${k}"`], name }));
+  if (q.industry !== "HOTEL" || !q.minHotelStars) return base;
+  // OSM "stars" tag holds the official class, e.g. "4" or "3S" (superior). Keep classes ≥ the minimum.
+  const stars = `"stars"~"^[${q.minHotelStars}-5]"`;
+  return base.map((s) => ({ ...s, tags: [...s.tags, stars] }));
+}
+
+/** Parse the OSM stars tag ("4", "3S", "4.5") into a whole star class, or undefined. */
+export function parseStars(v?: string): number | undefined {
+  const n = v ? parseInt(v, 10) : NaN;
+  return n >= 1 && n <= 7 ? Math.min(n, 5) : undefined;
 }
 
 // ── Location lookup (Nominatim), cached per process ──
@@ -171,12 +180,15 @@ function toBusiness(el: OsmElement, q: DiscoveryQuery): DiscoveredBusiness | nul
   const address = tg["addr:full"] ?? ([street, area, tg["addr:city"], tg["addr:postcode"]].filter(Boolean).join(", ") || undefined);
   const catKey = ["healthcare", "amenity", "tourism", "leisure", "shop", "office", "craft", "industrial", "man_made"].find((k) => tg[k] && tg[k] !== "yes");
   const ref = `${el.type}/${el.id}`;
+  const hotelStars = tg.tourism ? parseStars(tg.stars) : undefined;
+  const category = catKey ? humanize(tg[catKey]) : undefined;
   return {
     provider: openStreetMapInfo.key,
     externalId: ref,
     sourceUrl: `https://www.openstreetmap.org/${ref}`,
     name: tg.name,
-    category: catKey ? humanize(tg[catKey]) : undefined,
+    category: category && hotelStars ? `${category} · ${hotelStars}-star` : category,
+    hotelStars,
     types: catKey ? [`${catKey}=${tg[catKey]}`] : undefined,
     address,
     area,
@@ -196,9 +208,9 @@ function toBusiness(el: OsmElement, q: DiscoveryQuery): DiscoveredBusiness | nul
 
 export async function searchOpenStreetMap(q: DiscoveryQuery): Promise<DiscoveryPage> {
   const { bbox, label } = await geocode(q);
-  const selectors = selectorsFor(q.businessType);
+  const selectors = selectorsFor(q);
   const query = buildOverpass(selectors, bbox);
-  const queryText = `OpenStreetMap: ${q.businessType} in ${label}`;
+  const queryText = `OpenStreetMap: ${q.businessType}${q.industry === "HOTEL" && q.minHotelStars ? ` (${q.minHotelStars}-star and above)` : ""} in ${label}`;
 
   const data = await tracked(
     openStreetMapInfo,
