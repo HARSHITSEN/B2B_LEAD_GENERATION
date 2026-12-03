@@ -23,10 +23,10 @@ async function main() {
 
   const admins = await prisma.user.count({ where: { role: { name: "SUPER_ADMIN" } } });
   if (admins === 0) {
-    const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@trivora.local").toLowerCase();
+    const email = (process.env.SEED_ADMIN_EMAIL || "admin@trivora.local").toLowerCase();
     const generated = !process.env.SEED_ADMIN_PASSWORD;
-    const password = process.env.SEED_ADMIN_PASSWORD ?? randomBytes(9).toString("base64url");
-    const name = process.env.SEED_ADMIN_NAME ?? "Administrator";
+    const password = process.env.SEED_ADMIN_PASSWORD || randomBytes(12).toString("base64url");
+    const name = process.env.SEED_ADMIN_NAME || "Administrator";
     const role = await prisma.role.findUniqueOrThrow({ where: { name: "SUPER_ADMIN" } });
     const user = await prisma.user.create({ data: { name, email, passwordHash: await hashPassword(password), roleId: role.id } });
     await prisma.employee.create({ data: { name, email, designation: "Administrator", userId: user.id } });

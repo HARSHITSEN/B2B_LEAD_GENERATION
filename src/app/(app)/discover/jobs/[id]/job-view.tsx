@@ -87,12 +87,13 @@ export function JobView({ initialJob, canControl }: { initialJob: Job; canContro
   }, [job.id, tab]);
 
   React.useEffect(() => {
-    load();
-  }, [load]);
-  React.useEffect(() => {
-    if (!live) return;
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    // Initial load (and reload when the result tab changes), then poll while the job is active.
+    const first = setTimeout(load, 0);
+    const t = live ? setInterval(load, 3000) : undefined;
+    return () => {
+      clearTimeout(first);
+      if (t) clearInterval(t);
+    };
   }, [live, load]);
 
   const act = async (action: "pause" | "resume" | "cancel" | "retry") => {

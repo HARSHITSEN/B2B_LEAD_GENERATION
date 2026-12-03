@@ -9,6 +9,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
 import { FOLLOW_UP_CHANNELS, FOLLOW_UP_CHANNEL_LABELS } from "@/lib/constants";
 import { toLocalInput } from "@/lib/utils";
+import { useResettableState } from "@/lib/hooks";
 
 export interface EmployeeOption {
   id: string;
@@ -38,11 +39,14 @@ export function FollowUpDialog({
   defaultEmployeeId?: string | null;
 }) {
   const router = useRouter();
-  const [form, setForm] = React.useState({ scheduledAt: defaultFollowUpTime(), channel: "PHONE_CALL", contactPerson: defaultContact ?? "", summary: "", assignedEmployeeId: defaultEmployeeId ?? "" });
+  const [form, setForm] = useResettableState(open, () => ({
+    scheduledAt: defaultFollowUpTime(),
+    channel: "PHONE_CALL",
+    contactPerson: defaultContact ?? "",
+    summary: "",
+    assignedEmployeeId: defaultEmployeeId ?? "",
+  }));
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (open) setForm({ scheduledAt: defaultFollowUpTime(), channel: "PHONE_CALL", contactPerson: defaultContact ?? "", summary: "", assignedEmployeeId: defaultEmployeeId ?? "" });
-  }, [open, defaultContact, defaultEmployeeId]);
 
   const submit = async () => {
     setBusy(true);
@@ -108,11 +112,8 @@ export function FollowUpDialog({
 
 export function NoteDialog({ leadId, open, onOpenChange }: { leadId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter();
-  const [content, setContent] = React.useState("");
+  const [content, setContent] = useResettableState(open, () => "");
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (open) setContent("");
-  }, [open]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -170,10 +171,7 @@ export function ConfirmDialog({
   onConfirm: (reason: string) => Promise<void> | void;
 }) {
   const [busy, setBusy] = React.useState(false);
-  const [reason, setReason] = React.useState("");
-  React.useEffect(() => {
-    if (open) setReason("");
-  }, [open]);
+  const [reason, setReason] = useResettableState(open, () => "");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent

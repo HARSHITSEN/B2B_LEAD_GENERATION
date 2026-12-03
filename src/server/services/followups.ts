@@ -59,6 +59,8 @@ export async function completeFollowUp(id: string, raw: unknown, userId: string)
     });
     if (input.status === "COMPLETED") {
       await tx.lead.update({ where: { id: fu.leadId }, data: { lastContactedAt: new Date(), firstContactedAt: fu.lead.firstContactedAt ?? new Date() } });
+      if (!fu.lead.firstContactedAt)
+        await logActivity(tx, { leadId: fu.leadId, type: "FIRST_CONTACT", title: `First contact made (${FOLLOW_UP_CHANNEL_LABELS[fu.channel]})`, userId });
       await logActivity(tx, {
         leadId: fu.leadId,
         type: "FOLLOW_UP_COMPLETED",

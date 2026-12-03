@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, LogOut, Menu, Moon, Search, Sun, User as UserIcon, X } from "lucide-react";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Button } from "@/components/ui/button";
@@ -18,15 +18,21 @@ interface Notification {
   createdAt: string;
 }
 
+/** Re-render when the <html> "dark" class changes (theme toggle or another tab's script). */
+function subscribeTheme(onChange: () => void) {
+  const obs = new MutationObserver(onChange);
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => obs.disconnect();
+}
+
 export function Topbar({ user, onMenu }: { user: { name: string; email: string; role: RoleKey }; onMenu: () => void }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const [dark, setDark] = useState(false);
+  const dark = useSyncExternalStore(subscribeTheme, () => document.documentElement.classList.contains("dark"), () => false);
   const [notes, setNotes] = useState<Notification[]>([]);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -48,7 +54,6 @@ export function Topbar({ user, onMenu }: { user: { name: string; email: string; 
 
   const toggleTheme = () => {
     const next = !dark;
-    setDark(next);
     document.documentElement.classList.toggle("dark", next);
     localStorage.setItem("theme", next ? "dark" : "light");
   };

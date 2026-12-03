@@ -49,7 +49,7 @@ function isPersonName(s: string) {
   return t.length >= 5 && t.length <= 45 && PERSON_NAME_RE.test(t) && !NOT_A_NAME.test(t) && !DESIGNATION_RE.test(t);
 }
 
-function extractFromPage(html: string, pageUrl: string, siteDomain: string): FoundContact[] {
+export function extractFromPage(html: string, pageUrl: string, siteDomain: string): FoundContact[] {
   const $ = cheerio.load(html);
   const found: FoundContact[] = [];
   const source = websiteContactsInfo.key;

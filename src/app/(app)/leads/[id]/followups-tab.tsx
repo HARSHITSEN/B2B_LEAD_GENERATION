@@ -11,6 +11,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { ConfirmDialog, FollowUpDialog, type EmployeeOption } from "@/components/crm/dialogs";
+import { useResettableState } from "@/lib/hooks";
 import { api } from "@/lib/api-client";
 import {
   FOLLOW_UP_CHANNELS, FOLLOW_UP_CHANNEL_LABELS, FOLLOW_UP_STATUS_META, LEAD_STATUSES, LEAD_STATUS_META, MEETING_STATUSES, MEETING_STATUS_META,
@@ -28,7 +29,7 @@ export function FollowUpsTab({ lead, employees, canWrite, openNewMeeting }: { le
   const [meeting, setMeeting] = React.useState<Meeting | "new" | null>(openNewMeeting && !lead.doNotContact ? "new" : null);
   const [deletingMeeting, setDeletingMeeting] = React.useState<Meeting | null>(null);
   const dm = lead.business.contacts.find((c) => c.role === "DECISION_MAKER" && c.name);
-  const now = Date.now();
+  const [now] = React.useState(() => Date.now());
 
   return (
     <div className="grid gap-4 xl:grid-cols-2">
@@ -180,12 +181,8 @@ export function CompleteFollowUpDialog({ followUp, leadStatus, onClose }: { foll
       nextSummary: "",
     };
   };
-  const [f, setF] = React.useState(blank);
+  const [f, setF] = useResettableState(open ? followUp!.id : null, blank);
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (open) setF(blank());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, followUp?.id]);
 
   const submit = async () => {
     setBusy(true);
@@ -298,11 +295,7 @@ export function MeetingDialog({
     d.setHours(15, 0, 0, 0);
     return { title: "Discovery call", scheduledAt: toLocalInput(d), durationMinutes: 30, location: "", attendees: defaultAttendee ?? "", agenda: "", outcome: "", status: "SCHEDULED", assignedEmployeeId: "" };
   };
-  const [f, setF] = React.useState(blank);
-  const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (!open) return;
-    setF(
+  const [f, setF] = useResettableState(open ? (existing?.id ?? "new") : null, () =>
       existing
         ? {
             title: existing.title,
@@ -316,9 +309,8 @@ export function MeetingDialog({
             assignedEmployeeId: existing.assignedEmployeeId ?? "",
           }
         : blank(),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, existing?.id]);
+  );
+  const [busy, setBusy] = React.useState(false);
 
   const save = async () => {
     setBusy(true);

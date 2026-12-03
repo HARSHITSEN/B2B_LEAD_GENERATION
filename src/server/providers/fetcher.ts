@@ -27,12 +27,12 @@ export async function fetchWithTimeout(url: string, init: RequestInit & { timeou
 }
 
 // ── robots.txt ──
-interface RobotsRules {
+export interface RobotsRules {
   rules: { allow: boolean; path: string }[];
 }
 const robotsCache = new Map<string, { at: number; rules: RobotsRules | null }>();
 
-function parseRobots(txt: string, uaToken: string): RobotsRules {
+export function parseRobots(txt: string, uaToken: string): RobotsRules {
   const lines = txt.split(/\r?\n/).map((l) => l.replace(/#.*$/, "").trim());
   const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
   let current: (typeof groups)[number] | null = null;
@@ -100,7 +100,11 @@ export async function isAllowedByRobots(url: string): Promise<boolean> {
     robotsCache.set(origin, { at: Date.now(), rules });
   }
   if (!rules) return true;
-  const path = u.pathname + u.search;
+  return robotsAllows(rules, u.pathname + u.search);
+}
+
+/** Longest matching rule wins; on a tie, Allow wins (Google / RFC 9309 semantics). */
+export function robotsAllows(rules: RobotsRules, path: string): boolean {
   let best: { allow: boolean; path: string } | null = null;
   for (const r of rules.rules) {
     if (ruleMatches(r.path, path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;

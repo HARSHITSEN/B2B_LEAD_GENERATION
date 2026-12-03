@@ -129,7 +129,8 @@ export const GET = route({ permission: "leads.export", limit: 30 }, async ({ req
   ws.columns = COLUMNS.map((c) => ({ header: c.header, width: c.width }));
   ws.getRow(1).font = { bold: true };
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: COLUMNS.length } };
-  for (const r of rows) ws.addRow(r.map((v) => (typeof v === "string" && /^[=+\-@]/.test(v) ? `'${v}` : v)));
+  // ExcelJS writes these as typed string cells, which Excel never evaluates as formulas — no prefix needed.
+  for (const r of rows) ws.addRow(r);
   const buf = await wb.xlsx.writeBuffer();
   return new Response(new Uint8Array(buf as ArrayBuffer), {
     headers: {

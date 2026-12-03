@@ -14,7 +14,7 @@ import { Callout } from "@/components/ui/feedback";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PriorityBadge, ScoreMeter, WebsiteBadge } from "@/components/crm/badges";
+import { PriorityBadge, WebsiteBadge } from "@/components/crm/badges";
 import { StatusSelect } from "@/components/crm/status-select";
 import { ConfirmDialog, FollowUpDialog, NoteDialog, type EmployeeOption } from "@/components/crm/dialogs";
 import { LeadForm, leadToFormInitial } from "@/components/crm/lead-form";

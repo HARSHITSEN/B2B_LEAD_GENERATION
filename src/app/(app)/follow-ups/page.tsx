@@ -46,6 +46,8 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
   ]);
   const canWrite = can(user.role, "leads.write");
   const href = (v: string, me = mine) => `/follow-ups?view=${v}${me ? "&assigned=me" : ""}`;
+  // Server component: rendered once per request, so reading the clock here is deterministic for that response.
+  // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
 
   return (

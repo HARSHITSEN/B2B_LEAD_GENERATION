@@ -9,6 +9,7 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparat
 import { INDUSTRIES, INDUSTRY_CONFIG, LEAD_STATUSES, LEAD_STATUS_META, PRIORITIES, PRIORITY_META, WEBSITE_STATUSES, WEBSITE_STATUS_META } from "@/lib/constants";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { useResettableState } from "@/lib/hooks";
 import type { EmployeeOption } from "./dialogs";
 
 /** Quick filters = the "advanced filters" from the spec, each a set of URL params. */
@@ -39,10 +40,9 @@ export function LeadFilters({ employees, lockIndustry, lockStatus }: { employees
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
-  const [q, setQ] = React.useState(sp.get("q") ?? "");
+  const urlQ = sp.get("q") ?? "";
+  const [q, setQ] = useResettableState(urlQ, () => urlQ);
   const [saved, setSaved] = React.useState<SavedFilter[]>([]);
-
-  React.useEffect(() => setQ(sp.get("q") ?? ""), [sp]);
   React.useEffect(() => {
     api<SavedFilter[]>("/api/saved-filters?scope=leads").then(setSaved).catch(() => {});
   }, []);

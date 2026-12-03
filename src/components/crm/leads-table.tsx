@@ -18,6 +18,7 @@ import { ScoreMeter, WebsiteBadge, PriorityBadge } from "./badges";
 import { StatusSelect } from "./status-select";
 import { ConfirmDialog, FollowUpDialog, NoteDialog, type EmployeeOption } from "./dialogs";
 import { api } from "@/lib/api-client";
+import { downloadUrl, useResettableState } from "@/lib/hooks";
 import { INDUSTRY_CONFIG, LEAD_STATUSES, LEAD_STATUS_META, leadNumber, type IndustryKey, type LeadStatusKey, type PriorityKey, type WebsiteStatusKey } from "@/lib/constants";
 import { formatPhone } from "@/lib/normalize";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
@@ -75,13 +76,12 @@ export function LeadsTable({ rows, total, page, pageSize, employees, permissions
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
-  const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [selected, setSelected] = useResettableState<Set<string>>(rows, () => new Set());
   const [followUpFor, setFollowUpFor] = React.useState<LeadRow | null>(null);
   const [noteFor, setNoteFor] = React.useState<string | null>(null);
   const [confirm, setConfirm] = React.useState<null | { kind: "delete" | "bulk-delete" | "LOST" | "DO_NOT_CONTACT"; lead?: LeadRow }>(null);
   const [busy, setBusy] = React.useState(false);
 
-  React.useEffect(() => setSelected(new Set()), [rows]);
 
   const [sortField, sortDir] = (sp.get("sort") ?? "score:desc").split(":");
   const setParam = (updates: Record<string, string | null>) => {
@@ -130,7 +130,7 @@ export function LeadsTable({ rows, total, page, pageSize, employees, permissions
 
   const exportSelected = (format: "csv" | "xlsx") => {
     const ids = [...selected].join(",");
-    window.location.href = `/api/export?format=${format}&ids=${encodeURIComponent(ids)}`;
+    downloadUrl(`/api/export?format=${format}&ids=${encodeURIComponent(ids)}`);
   };
 
   const pages = Math.max(1, Math.ceil(total / pageSize));

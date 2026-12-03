@@ -1,7 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useResettableState } from "@/lib/hooks";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import type { RoleKey } from "@/lib/constants";
@@ -18,9 +17,8 @@ export function AppShell({
   companyName: string;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const pathname = usePathname();
-  useEffect(() => setOpen(false), [pathname]);
+  const [open, setOpen] = useResettableState(pathname, () => false);
 
   const brand = (
     <div className="flex h-14 shrink-0 items-center gap-2.5 px-4">

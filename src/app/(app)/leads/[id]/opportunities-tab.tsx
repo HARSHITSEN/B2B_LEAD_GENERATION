@@ -11,6 +11,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { ConfirmDialog } from "@/components/crm/dialogs";
+import { useResettableState } from "@/lib/hooks";
 import { api } from "@/lib/api-client";
 import {
   INDUSTRY_CONFIG, OPPORTUNITY_STATUSES, OPPORTUNITY_STATUS_META, PROPOSAL_STATUSES, PROPOSAL_STATUS_META, SERVICES, SERVICE_LABELS,
@@ -216,10 +217,7 @@ function OpportunityDialog({ lead, opp, onClose }: { lead: LeadData; opp: Opp | 
     expectedCloseDate: "",
     notes: "",
   });
-  const [f, setF] = React.useState(blank);
-  React.useEffect(() => {
-    if (!open) return;
-    setF(
+  const [f, setF] = useResettableState(open ? (existing?.id ?? "new") : null, () =>
       existing
         ? {
             projectName: existing.projectName,
@@ -233,9 +231,7 @@ function OpportunityDialog({ lead, opp, onClose }: { lead: LeadData; opp: Opp | 
             notes: existing.notes ?? "",
           }
         : blank(),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, existing?.id]);
+  );
 
   const save = () => {
     const body = {
@@ -329,10 +325,7 @@ function ProposalDialog({ lead, proposal, onClose }: { lead: LeadData; proposal:
     documentUrl: "",
     notes: "",
   });
-  const [f, setF] = React.useState(blank);
-  React.useEffect(() => {
-    if (!open) return;
-    setF(
+  const [f, setF] = useResettableState(open ? (existing?.id ?? "new") : null, () =>
       existing
         ? {
             title: existing.title,
@@ -345,9 +338,7 @@ function ProposalDialog({ lead, proposal, onClose }: { lead: LeadData; proposal:
             notes: existing.notes ?? "",
           }
         : blank(),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, existing?.id]);
+  );
 
   const save = () => {
     const body = {

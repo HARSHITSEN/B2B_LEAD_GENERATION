@@ -15,16 +15,30 @@ async function main() {
     password: "trivora_local_dev",
     port,
     persistent: true,
+    // Always UTF-8: on Windows initdb otherwise inherits WIN1252, which cannot store ₹, →, or Indic scripts.
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
     onLog: (m) => { if (process.env.LOCAL_DB_VERBOSE || /error|fatal/i.test(String(m))) console.log(String(m).trim()); },
     onError: (e) => console.error(String(e)),
   });
   const fresh = !existsSync(path.join(dataDir, "PG_VERSION"));
   if (fresh) await pg.initialise();
   await pg.start();
+  const admin = pg.getPgClient("postgres", "localhost");
+  await admin.connect();
   try {
-    await pg.createDatabase("trivora");
-  } catch (e) {
-    if (!/already exists/i.test(String(e))) throw e;
+    const existing = await admin.query<{ enc: string }>("SELECT pg_encoding_to_char(encoding) AS enc FROM pg_database WHERE datname = 'trivora'");
+    if (!existing.rowCount) {
+      await admin.query("CREATE DATABASE trivora ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0");
+      console.log("Created database 'trivora' (UTF8). Run `npm run db:deploy && npm run db:seed`.");
+    } else if (existing.rows[0].enc !== "UTF8") {
+      console.warn(
+        `WARNING: database 'trivora' uses ${existing.rows[0].enc} encoding and cannot store non-Latin text.
+` +
+          "Recreate it: stop this script, delete the .local-db folder, start again, then run `npm run db:deploy && npm run db:seed`.",
+      );
+    }
+  } finally {
+    await admin.end();
   }
   console.log(`Local PostgreSQL running on port ${port}`);
   console.log(`DATABASE_URL="postgresql://trivora:trivora_local_dev@localhost:${port}/trivora"`);

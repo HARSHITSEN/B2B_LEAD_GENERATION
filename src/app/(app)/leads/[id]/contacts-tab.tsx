@@ -12,6 +12,7 @@ import { Checkbox, Field, Input, Select } from "@/components/ui/input";
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { VerificationBadge } from "@/components/crm/badges";
 import { ConfirmDialog } from "@/components/crm/dialogs";
+import { useResettableState } from "@/lib/hooks";
 import { api } from "@/lib/api-client";
 import { DECISION_MAKER_DESIGNATIONS } from "@/lib/constants";
 import { formatPhone } from "@/lib/normalize";
@@ -228,11 +229,7 @@ function ContactDialog({ leadId, contact, onClose }: { leadId: string; contact: 
     confidence: 70,
     isPrimary: false,
   };
-  const [f, setF] = React.useState(blank);
-  const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (!open) return;
-    setF(
+  const [f, setF] = useResettableState(open ? (existing?.id ?? "new") : null, () =>
       existing
         ? {
             role: existing.role,
@@ -250,9 +247,8 @@ function ContactDialog({ leadId, contact, onClose }: { leadId: string; contact: 
             isPrimary: existing.isPrimary,
           }
         : blank,
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, existing?.id]);
+  );
+  const [busy, setBusy] = React.useState(false);
 
   const save = async () => {
     setBusy(true);

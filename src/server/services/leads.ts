@@ -375,7 +375,7 @@ export async function changeStatus(id: string, status: LeadStatusKey, userId: st
 
 // ─────────────────────────────── Delete / bulk ───────────────────────────────
 
-export async function softDeleteLeads(ids: string[], userId: string) {
+export async function softDeleteLeads(ids: string[], _userId: string) {
   const now = new Date();
   const leads = await prisma.lead.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true, businessId: true } });
   await prisma.$transaction([

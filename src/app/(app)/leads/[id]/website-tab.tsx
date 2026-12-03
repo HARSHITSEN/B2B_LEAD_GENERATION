@@ -10,6 +10,7 @@ import { Callout, EmptyState } from "@/components/ui/feedback";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { WebsiteBadge } from "@/components/crm/badges";
+import { useResettableState } from "@/lib/hooks";
 import { api } from "@/lib/api-client";
 import { TRI_STATE_LABELS, WEBSITE_STATUSES, WEBSITE_STATUS_META } from "@/lib/constants";
 import { formatDateTime } from "@/lib/utils";
@@ -227,8 +228,7 @@ function AnalysisDetail({ a }: { a: LeadData["business"]["analyses"][number] }) 
 function ManualDialog({ lead, open, onOpenChange }: { lead: LeadData; open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter();
   const b = lead.business;
-  const init = React.useCallback(
-    () => ({
+  const init = () => ({
       websiteUrl: b.websiteUrl ?? "",
       status: b.websiteStatus as string,
       mobileResponsive: (b.analyses[0]?.mobileResponsive ?? "UNKNOWN") as Tri,
@@ -236,14 +236,9 @@ function ManualDialog({ lead, open, onOpenChange }: { lead: LeadData; open: bool
       hasOnlineBooking: b.hasOnlineBooking as Tri,
       hasMobileApp: b.hasMobileApp as Tri,
       notes: "",
-    }),
-    [b],
-  );
-  const [f, setF] = React.useState(init);
+  });
+  const [f, setF] = useResettableState(open, init);
   const [busy, setBusy] = React.useState(false);
-  React.useEffect(() => {
-    if (open) setF(init());
-  }, [open, init]);
 
   const tri = (key: "mobileResponsive" | "ssl" | "hasOnlineBooking" | "hasMobileApp", label: string) => (
     <Field label={label}>

@@ -18,6 +18,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     credentials: "same-origin",
   });
   if (res.status === 401 && typeof window !== "undefined") {
+    // Full reload on purpose: drops all client state from the expired session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     throw new ApiError("Session expired", 401);
   }
